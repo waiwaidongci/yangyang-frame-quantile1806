@@ -65,3 +65,49 @@ PY
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=projects/yangyang-frame-quantile/backend \
   python3 test-artifacts/yangyang-frame-quantile/tests/oracle.py -v
 ```
+
+## 挪支架试擦与 P10 签发
+
+擦线组评估“把支架挪到更顺手的位置”是否值得，用同镜头挪前、挪后的试擦工时估算净省时。试擦按班次登记，字段如下。
+
+```csv
+shift_id,scene_id,lens_id,rig_move_id,before_minutes,after_minutes,move_minutes
+RA-S01,RA-R01,RA-R01-L01,M01,52.40,40.10,8.50
+```
+
+| 字段 | 口径 |
+|---|---|
+| `shift_id` | 班次编号，一次导入只允许同一个班次 |
+| `scene_id` / `lens_id` | 场次与镜头编号，规则同镜头台账 |
+| `rig_move_id` | 同一次挪架的批次编号，同班共用 |
+| `before_minutes` / `after_minutes` | 同镜头挪前、挪后试擦工时，0.01 至 1440 分钟 |
+| `move_minutes` | 本次挪架耗时，完整试擦三项均不能为空 |
+
+口径规则：
+
+- **同镜头合用做法计一次省时**：同一镜头涉及多次挪架时，挪前、挪后工时分别累加，最终只产出一条镜头净省时 `挪前合计 − 挪后合计 − 分摊挪架耗时`。
+- **同一次挪架只扣一次**：一个挪架批次的耗时在其涉及的不同镜头间均摊；同一镜头在同一批次即便有多条登记，也只摊一次。跨批次合并时，同镜头同批次的重复登记去重，口径冲突会拒绝签发。
+- **P10 与承诺门槛**：按场次汇总净省时，取各完整场次净省时的经验 P10（升序第 `ceil(n × 0.10)` 项）。凑不齐 10 个完整试擦场次就不作承诺；只有 P10 严格大于零才允许 `approved`，否则负责人只能驳回。
+- **同班合并**：两人可在同一班次分别提交多个试擦批次。任一批次签发时，把本班**已签**批次与当前批次合并后按上述口径重算 P10，签发快照记录参与合并的批次 ID 与校验和。
+- **重试不重复签发**：每个试擦批次只能签发一次，重复提交返回 409；签发依据（评估结果、逐镜头与逐场表、合并批次）冻结在 `evidence` 中，可随时复查。
+
+| 方法与路径 | 说明 |
+|---|---|
+| `POST /api/rig-batches` | 写入同班试擦记录（JSON `rows`），返回批次、校验和与记录数 |
+| `GET /api/rig-batches` | 试擦批次列表及签发决定 |
+| `GET /api/rig-batches/{id}` | 逐镜头、逐场净省时与 P10 签发判断 |
+| `POST /api/rig-batches/{id}/signoff` | 负责人签发（`approved`/`rejected`），不满足 P10 门槛的通过请求返回 422 |
+| `GET /api/rig-batches/{id}/signoff` | 查阅冻结的签发依据快照 |
+| `GET /api/rig-batches/{id}/export/{key}` | 导出 `rig_lens_savings`、`rig_scene_savings`、`rig_decision` 三张 CSV |
+
+固定种子 `20261128` 的演示数据生成同一班次 12 个完整场次、可直接通过 P10 门槛的试擦：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend python3 - <<'PY'
+from src.domain.rig_project import demo_rig_rows
+from src.domain.rig_settings import RIG_COLUMNS
+from src.utils.csv_files import write_rows
+import sys
+sys.stdout.write(write_rows(RIG_COLUMNS, demo_rig_rows()))
+PY
+```

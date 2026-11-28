@@ -33,6 +33,11 @@ API 默认绑定 `127.0.0.1:19434`，PostgreSQL 16 绑定 `127.0.0.1:17934`。�
 | `GET /api/runs/{id}` | 查询 worker 状态及结果。完成后返回 `result.summary`、`metrics`、`tables`、`warnings` |
 | `POST /api/runs/{id}/review` | 负责人在计算完成后提交 `decision` 和 `note`，通过取值 `approved` |
 | `GET /api/runs/{id}/export/{key}` | 下载对应的 UTF-8 CSV，需运行已获批准 |
+| `POST /api/rig-batches` | 写入同班挪支架试擦记录（JSON `rows`），返回批次与校验和 |
+| `GET /api/rig-batches/{id}` | 逐镜头/逐场净省时与 P10 签发判断 |
+| `POST /api/rig-batches/{id}/signoff` | 负责人签发挪架方案；P10 不大于零或完整场次不足 10 场时通过请求被拒 |
+| `GET /api/rig-batches/{id}/signoff` | 查阅签发时冻结的试擦依据快照 |
+| `GET /api/rig-batches/{id}/export/{key}` | 下载 `rig_lens_savings`、`rig_scene_savings`、`rig_decision` CSV |
 
 | 可导出表 `key` | 内容 |
 |---|---|

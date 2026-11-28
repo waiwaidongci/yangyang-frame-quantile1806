@@ -17,3 +17,8 @@ class RunStatus(StrEnum):
 class Decision(StrEnum):
     APPROVED = 'approved'
     REJECTED = 'rejected'
+
+
+class RigDecision(StrEnum):
+    APPROVED = 'approved'
+    REJECTED = 'rejected'
